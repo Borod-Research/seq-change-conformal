@@ -17,30 +17,31 @@ The library couples two modern distribution-free frameworks:
 ### Mathematical Foundations
 
 #### 1. Log-Domain Bounded e-CUSUM Detector
-Given a sequential stream of centered residuals \(X_1, X_2, \dots\), we construct a bounded odd e-variable valid across all distributions symmetric around zero (\(\mathbb{E}_{P_0}[\tanh(X_t)] = 0 \implies \mathbb{E}_{P_0}[E_t] = 1\)):
+Given a sequential stream of centered residuals $X_1, X_2, \dots$, we construct a bounded odd e-variable valid across all distributions symmetric around zero ($\mathbb{E}_{P_0}[\tanh(X_t)] = 0 \implies \mathbb{E}_{P_0}[E_t] = 1$):
 
-\[E_t = 1 + \lambda \tanh(X_t), \quad \lambda \in (0, 1]\]
+$$E_t = 1 + \lambda \tanh(X_t), \quad \lambda \in (0, 1]$$
 
-To prevent floating-point overflow under sustained regime shifts, the restarted wealth process is maintained strictly in the log-wealth domain (\(W_t = \log S_t\), \(W_0 = 0\)):
+To prevent floating-point overflow under sustained regime shifts, the restarted wealth process is maintained strictly in the log-wealth domain ($W_t = \log S_t$, $W_0 = 0$):
 
-\[W_t = \max(0, W_{t-1}) + \log\left(1 + \lambda \tanh(X_t)\right)\]
+$$W_t = \max(0, W_{t-1}) + \log\left(1 + \lambda \tanh(X_t)\right)$$
 
-An alarm is triggered at \(T_e = \inf \{t \ge 1 : W_t \ge \log(1/\alpha)\}\), satisfying the e-detector property and guaranteeing an Average Run Length \(\mathrm{ARL}_0 \ge 1/\alpha\) without sub-Gaussian or moment assumptions.
+An alarm is triggered at $T_e = \inf \{t \ge 1 : W_t \ge \log(1/\alpha)\}$, satisfying the e-detector property and guaranteeing an Average Run Length $\mathrm{ARL}_0 \ge 1/\alpha$ without sub-Gaussian or moment assumptions.
 
 #### 2. Adaptive Conformal Inference (ACI)
-To construct distribution-free prediction intervals \(\hat{C}_t(\alpha_t) = [\hat{y}_t - q_t,\; \hat{y}_t + q_t]\) that adapt to non-stationary drift, ACI maintains a rolling window of nonconformity scores \(s_i = \vert{}y_i - \hat{y}_i\vert{}\) of fixed size \(W\) and updates the effective miscoverage level \(\alpha_t\) online via gradient descent on the pinball loss:
+To construct distribution-free prediction intervals $\hat{C}_t(\alpha_t) = [\hat{y}_t - q_t,\; \hat{y}_t + q_t]$ that adapt to non-stationary drift, ACI maintains a rolling window of nonconformity scores $s_i = |y_i - \hat{y}_i|$ of fixed size $W$ and updates the effective miscoverage level $\alpha_t$ online via gradient descent on the pinball loss:
 
-\[\alpha_{t+1} = \alpha_t + \gamma \left(\alpha - \mathbb{I}\{y_t \notin \hat{C}_t(\alpha_t)\}\right)\]
+$$\alpha_{t+1} = \alpha_t + \gamma \left(\alpha - \mathbb{I}\{y_t \notin \hat{C}_t(\alpha_t)\}\right)$$
 
-where \(\alpha \in (0, 1)\) is the target miscoverage rate (e.g., \(\alpha = 0.05\) for \(95\%\) coverage) and \(\gamma > 0\) is the adaptation step size. Over long horizons, empirical miscoverage converges strictly to \(\alpha\) under arbitrary distribution shifts.
+where $\alpha \in (0, 1)$ is the target miscoverage rate (e.g., $\alpha = 0.05$ for $95\%$ coverage) and $\gamma > 0$ is the adaptation step size. Over long horizons, empirical miscoverage converges strictly to $\alpha$ under arbitrary distribution shifts.
 
 #### 3. Change-Aware Coupling (`ChangeAwareConformalPredictor<W>`)
-When `BoundedECusum` detects a structural break, stale pre-change nonconformity scores in the circular buffer are purged (`count = 0`) while preserving the online gradient state \(\alpha_t\). This eliminates pre-change calibration lag immediately without violating ACI's asymptotic coverage guarantees.
+When `BoundedECusum` detects a structural break, stale pre-change nonconformity scores in the circular buffer are purged (`count = 0`) while preserving the online gradient state $\alpha_t$. This eliminates pre-change calibration lag immediately without violating ACI's asymptotic coverage guarantees.
+
 
 ---
 
 ### Architecture & Guarantees
-* **Zero Heap Allocations on Hot Path:** `AdaptiveConformalPredictor<W>` and `ChangeAwareConformalPredictor<W>` rely exclusively on compile-time fixed-capacity `std::array<double, W>` ring buffers, verified via global `operator new` instrumentation in `Catch2` (`0 bytes` allocated across \(50{,}000\) streaming steps).
+* **Zero Heap Allocations on Hot Path:** `AdaptiveConformalPredictor<W>` and `ChangeAwareConformalPredictor<W>` rely exclusively on compile-time fixed-capacity `std::array<double, W>` ring buffers, verified via global `operator new` instrumentation in `Catch2` (`0 bytes` allocated across $50{,}000$ streaming steps).
 * **Deterministic Execution:** No locks, exceptions (`noexcept`), or system calls during `step()` / `update()` cycles.
 * **Header-Only C++20:** Drop-in integration (`#include <borod/seq_change_conformal.hpp>`) with zero third-party dependencies for library consumers.
 
